@@ -1,6 +1,0 @@
----
-kind: Fixed
-body: >-
-  A result that JSON or pickle can't store no longer deletes the whole cache
-  file. The other results are saved, and a warning names the function.
-time: 2026-12-26T08:30:00Z
