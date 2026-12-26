@@ -1,9 +1,11 @@
 {
-    "recommendations": [
-        "charliermarsh.ruff",
-        "redhat.vscode-yaml",
-    ],
-    "unwantedRecommendations": [
-        "ms-python.vscode-python-envs",
-    ]
+  "recommendations": [
+    "hverlin.mise-vscode",
+    "charliermarsh.ruff",
+    "astral-sh.ty",
+    "tombi-toml.tombi",
+    "owenlamont.ryl",
+    "chrischinchilla.vale-vscode"
+  ],
+  "unwantedRecommendations": ["ms-python.vscode-python-envs"]
 }

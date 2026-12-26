@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import inspect
 import logging
 import os
 from typing import TYPE_CHECKING
 from typing import Any
-
-from typing_extensions import ParamSpec
-from typing_extensions import Protocol
-from typing_extensions import TypeVar
+from typing import ParamSpec
+from typing import Protocol
+from typing import TypeVar
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable
@@ -32,7 +31,7 @@ class CacheBackendDecodeError(Exception):
 
 def get_function_identifier(func: Callable[_P, Any]) -> str:
     module = inspect.getmodule(func)
-    return f"{module.__name__ if module else ''}.{func.__qualname__}"
+    return f"{module.__name__ if module else ''}.{func.__qualname__}"  # ty: ignore[missing-attribute]
 
 
 class CacheBackend(Protocol):
@@ -44,7 +43,7 @@ class CacheBackend(Protocol):
         func: Callable[_P, Any],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-        lifespan: datetime.timedelta,
+        lifespan: dt.timedelta,
     ) -> Any:  # noqa: ANN401
         """
         Retrieve the cached results for a function call.
@@ -69,7 +68,7 @@ class CacheBackend(Protocol):
         func: Callable[_P, Awaitable[Any]],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-        lifespan: datetime.timedelta,
+        lifespan: dt.timedelta,
     ) -> Any:  # noqa: ANN401
         """
         Retrieve the cached results for a function call.
@@ -117,7 +116,7 @@ class AbstractCacheBackend(CacheBackend, Protocol[_KEY_T, _STORE_T]):
     def decode(self, *, data: _STORE_T) -> Any:  # noqa: ANN401
         ...
 
-    def get(self, *, key: tuple[str, _KEY_T]) -> tuple[datetime.datetime, _STORE_T] | None: ...
+    def get(self, *, key: tuple[str, _KEY_T]) -> tuple[dt.datetime, _STORE_T] | None: ...
 
     def delete(self, *, key: tuple[str, _KEY_T]) -> None: ...
 
@@ -129,7 +128,7 @@ class AbstractCacheBackend(CacheBackend, Protocol[_KEY_T, _STORE_T]):
         func: Callable[_P, Any],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-        lifespan: datetime.timedelta,
+        lifespan: dt.timedelta,
     ) -> Any:  # noqa: ANN401
         """
         Retrieve the cached results for a function call.
@@ -146,7 +145,7 @@ class AbstractCacheBackend(CacheBackend, Protocol[_KEY_T, _STORE_T]):
             _R: The cached results, if available.
 
         """
-        if os.environ.get("NO_CACHE"):
+        if bool(os.environ.get("NO_CACHE")):
             return func(*args, **kwargs)
 
         try:
@@ -159,8 +158,8 @@ class AbstractCacheBackend(CacheBackend, Protocol[_KEY_T, _STORE_T]):
 
         if result_pair is not None:
             cached_time, result = result_pair
-            if not os.environ.get("RE_CACHE") and (
-                datetime.datetime.now() < (cached_time + lifespan)  # noqa: DTZ005
+            if not bool(os.environ.get("RE_CACHE")) and (
+                dt.datetime.now() < (cached_time + lifespan)  # noqa: DTZ005
             ):
                 try:
                     return self.decode(data=result)
@@ -183,7 +182,7 @@ class AbstractCacheBackend(CacheBackend, Protocol[_KEY_T, _STORE_T]):
         func: Callable[_P, Awaitable[Any]],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-        lifespan: datetime.timedelta,
+        lifespan: dt.timedelta,
     ) -> Any:  # noqa: ANN401
         """
         Retrieve the cached results for a function call.
@@ -200,7 +199,7 @@ class AbstractCacheBackend(CacheBackend, Protocol[_KEY_T, _STORE_T]):
             _R: The cached results, if available.
 
         """
-        if os.environ.get("NO_CACHE"):
+        if bool(os.environ.get("NO_CACHE")):
             return await func(*args, **kwargs)
 
         try:
@@ -213,8 +212,8 @@ class AbstractCacheBackend(CacheBackend, Protocol[_KEY_T, _STORE_T]):
 
         if result_pair is not None:
             cached_time, result = result_pair
-            if not os.environ.get("RE_CACHE") and (
-                datetime.datetime.now() < (cached_time + lifespan)  # noqa: DTZ005
+            if not bool(os.environ.get("RE_CACHE")) and (
+                dt.datetime.now() < (cached_time + lifespan)  # noqa: DTZ005
             ):
                 try:
                     return self.decode(data=result)

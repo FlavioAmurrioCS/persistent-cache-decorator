@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 def run_cli_helper(cmd: tuple[str, ...] | list[str], cwd: str | None = None) -> str:
     try:
-        result = subprocess.run(
+        result = subprocess.run(  # noqa: S603
             args=cmd,
             cwd=cwd,
             check=True,

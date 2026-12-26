@@ -1,0 +1,4 @@
+#:schema https://worktrunk.dev/schema/project-config.json
+
+[post-start]
+setup = "mise run setup"

@@ -96,13 +96,12 @@ Person.online_information.cache_clear()
 
 # region: Creating a custom cache backend
 from typing import TYPE_CHECKING  # noqa: E402
-
-from typing_extensions import Any  # noqa: E402
+from typing import Any  # noqa: E402
 
 from persistent_cache.decorators import cache_decorator_factory  # noqa: E402
 
 if TYPE_CHECKING:
-    import datetime
+    import datetime as dt
     from collections.abc import Callable
 
     from persistent_cache.decorators import _R
@@ -110,25 +109,27 @@ if TYPE_CHECKING:
 
 # Define a custom cache backend
 class RedisCacheBackend(CacheBackend):
-    def get_cache_or_call(  # type: ignore[empty-body]
+    def get_cache_or_call(
         self,
         *,
         func: Callable[..., _R],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-        lifespan: datetime.timedelta,
-    ) -> _R: ...
+        lifespan: dt.timedelta,
+    ) -> _R:
+        raise NotImplementedError
 
     def del_func_cache(self, *, func: Callable[..., Any]) -> None: ...
 
-    async def get_cache_or_call_async(  # type: ignore[empty-body]
+    async def get_cache_or_call_async(
         self,
         *,
         func: Callable[..., _R],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
-        lifespan: datetime.timedelta,
-    ) -> _R: ...
+        lifespan: dt.timedelta,
+    ) -> _R:
+        raise NotImplementedError
 
 
 # Singleton Instance

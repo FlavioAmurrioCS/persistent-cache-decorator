@@ -6,9 +6,8 @@ from functools import _lru_cache_wrapper
 from functools import lru_cache as _lru_cache
 from typing import TYPE_CHECKING
 from typing import Generic
+from typing import ParamSpec
 from typing import TypeVar
-
-from typing_extensions import ParamSpec
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -37,7 +36,7 @@ class _LRUCache(Generic[_P, _R]):
         return self.__wrapped_lru_func__.cache_clear()
 
     def __call__(self, *args: _P.args, **kwargs: _P.kwargs) -> _R:
-        return self.__wrapped_lru_func__(*args, **kwargs)  # type: ignore[arg-type]
+        return self.__wrapped_lru_func__(*args, **kwargs)  # ty: ignore[invalid-argument-type]
 
     def no_cache_call(self, *args: _P.args, **kwargs: _P.kwargs) -> _R:
         """

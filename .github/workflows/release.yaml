@@ -1,0 +1,128 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+---
+# Tags main when a release PR from prepare-release.yaml merges and creates the
+# GitHub Release. Then builds the tag, publishes it to PyPI, and attaches the
+# signed distributions to the Release.
+name: release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .changes/v*.md
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the tag and the GitHub Release
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+      version: ${{ steps.latest.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: changie
+          cache: false
+      - id: latest
+        uses: FlavioAmurrioCS/actions/changie@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        with:
+          command: latest
+      # Does nothing when the version is already tagged.
+      - id: release
+        if: ${{ steps.latest.outputs.version != '' }}
+        uses: FlavioAmurrioCS/actions/release@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        with:
+          version: ${{ steps.latest.outputs.version }}
+          notes-file: ${{ steps.latest.outputs.notes-file }}
+
+  comment:
+    needs: release
+    if: ${{ needs.release.outputs.released == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # comment on the issues the release closes
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: FlavioAmurrioCS/actions/release-comments@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        with:
+          version: ${{ needs.release.outputs.version }}
+
+  build:
+    needs: release
+    if: ${{ needs.release.outputs.released == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.version }}
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: uv python
+          cache: false
+      - run: uv build
+      # Installs each distribution in a clean environment and checks its version.
+      - uses: FlavioAmurrioCS/actions/python-dist-check@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        with:
+          version: ${{ needs.release.outputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish-to-pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: pypi
+    permissions:
+      id-token: write # trusted publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  sign:
+    needs: [release, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # upload to the GitHub Release
+      id-token: write # sigstore
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-package-distributions
+          path: dist/
+      - uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
+        with:
+          inputs: >-
+            ./dist/*.tar.gz
+            ./dist/*.whl
+      # dist/ holds the distributions and the sigstore signatures and certificates.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release.outputs.version }}
+        run: gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY"

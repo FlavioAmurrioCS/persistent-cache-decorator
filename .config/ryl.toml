@@ -1,0 +1,81 @@
+#:schema https://raw.githubusercontent.com/owenlamont/ryl/refs/heads/main/ryl.toml.schema.json
+################################################################################
+# Location Docs: https://github.com/owenlamont/ryl/blob/main/docs/getting-started/migrating-from-yamllint.md#ryl-native-user-global-config
+# Location User: ~/.config/ryl/ryl.toml
+# Location User macOS: ~/Library/Application Support/ryl/ryl.toml (needed unless XDG_CONFIG_HOME is set)
+# Location Repo: ./.config/ryl.toml
+# Location Check: none built in; `ryl check <file>.yaml` should apply the rules below
+################################################################################
+# ryl's default preset (https://github.com/owenlamont/ryl/blob/main/docs/config-presets.md), made stricter, and kept
+# compatible with Prettier (the VS Code default YAML formatter) and `oxfmt-yaml`.
+
+indent-width = 2
+exclude = ["styles/", ".copier-answers.yml"]
+
+# Prettier's YAML style
+[format]
+quote-style = "double"
+brace-spacing = true
+comment-spacing = 1
+max-blank-lines = 1
+document-start = "add"
+
+[files]
+yaml = [
+  "*.yaml",
+  "*.yml",
+  ".yamllint",
+]
+
+[lint.rules]
+anchors = "enable"
+brackets = "enable"
+colons = "enable"
+commas = "enable"
+comments-indentation = "enable"  # default: warning
+document-end = "disable"  # Prettier never adds `...`
+float-values = "enable"  # default: disable
+hyphens = "enable"
+key-duplicates = "enable"
+key-ordering = "disable"  # key order carries meaning in workflows and configs
+new-line-at-end-of-file = "enable"
+new-lines = "enable"
+octal-values = "enable"  # default: disable
+trailing-spaces = "enable"
+
+[lint.rules.braces]
+min-spaces-inside = 1  # Prettier pads `{ a: 1 }`
+max-spaces-inside = 1
+min-spaces-inside-empty = 0  # but keeps an empty `{}` tight
+max-spaces-inside-empty = 0
+
+[lint.rules.comments]
+min-spaces-from-content = 1  # Prettier uses one space before inline comments
+
+[lint.rules.document-start]
+present = true  # default: warning; `ryl format` adds it, Prettier keeps it
+
+[lint.rules.empty-lines]
+max = 1  # Prettier collapses blank lines to one
+
+[lint.rules.empty-values]
+forbid-in-block-mappings = false  # allow `pull_request:` in workflows
+forbid-in-flow-mappings = true
+
+[lint.rules.indentation]
+spaces = 2
+indent-sequences = true
+
+[lint.rules.line-length]
+max = 120
+
+[lint.rules.quoted-strings]  # default: disable
+quote-type = "double"
+required = "only-when-needed"
+allow-quoted-quotes = true
+
+[lint.rules.truthy]  # default: warning
+check-keys = false  # allow the `on:` key in workflows
+
+[lint.per-file-ignores]
+".pre-commit-hooks.yaml" = ["line-length"]  # generated from upstream entries

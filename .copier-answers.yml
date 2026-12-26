@@ -1,0 +1,13 @@
+# Changes here will be overwritten by Copier. Run `copier update` instead of editing.
+_commit: v0.8.1
+_src_path: https://github.com/FlavioAmurrioCS/copier-python.git
+author_email: 25621374+FlavioAmurrioCS@users.noreply.github.com
+author_name: Flavio Amurrio
+copyright_year: '2025'
+description: A decorator for caching functions that provides persistence to JSON,
+    pickle, or SQLite
+github_owner: FlavioAmurrioCS
+min_python: '3.11'
+module_name: persistent_cache
+project_name: persistent-cache-decorator
+project_type: library
