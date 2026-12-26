@@ -1,0 +1,26 @@
+version = 1
+revision = 5
+requires-python = ">=3.11"
+
+[options]
+exclude-newer = "2099-01-01T23:59:59Z"
+
+[[package]]
+name = "mise-pypi-tool-environment"
+version = "0.0.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "system-hooks" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "system-hooks", specifier = "==2026.12.25" }]
+
+[[package]]
+name = "system-hooks"
+version = "2026.12.25"
+source = { registry = "https://pypi.org/simple/" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/7e/42df9f1f034df775d47189c41cabf1f5f611acd922ae6f2929e72e753b7b/system_hooks-2026.12.25.tar.gz", hash = "sha256:ec8ce113a53563c5a4ed116573d9797af3233e6a41c39eadc0ce573162192ae0", size = 163549, upload-time = "2026-12-25T20:41:11.186Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e1/ca/5ccaf13c5ad58a85ef02efa97be3cb3dd9a320c3cfef011025df13c285c4/system_hooks-2026.12.25-py3-none-any.whl", hash = "sha256:dbf1a553ec45064892fa4c7e79a157fe85447d362c026c699691615cdc0f8341", size = 13348, upload-time = "2026-12-25T20:41:10.123Z" },
+]

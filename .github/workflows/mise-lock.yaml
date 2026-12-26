@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+---
+# Renovate's hosted app runs `mise lock` without installing uv, and mise needs uv
+# to lock a `pypi:` tool, so a Renovate PR that updates one leaves
+# .config/mise/mise.lock stale and fails CI. This reruns `mise lock` on Renovate's
+# PRs and pushes the result.
+#
+# The commit is pushed with the workflow token, so GitHub holds the runs it starts
+# until someone clicks "Approve workflows to run" on the PR. The required `report`
+# check runs then.
+name: mise-lock
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .config/mise/config.toml
+      - .config/mise/conf.d/**
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Resolving a `pypi:` tool can build packages from the PR's versions, so this job
+  # gets no write token.
+  lock:
+    if: >-
+      ${{ startsWith(github.head_ref, 'renovate/')
+      && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.lock.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The branch itself, not the merge with main that pull_request checks out.
+          ref: ${{ github.event.pull_request.head.sha }}
+      # Only uv and the project's Python: the other tools may be missing from the stale
+      # lockfile. uv locks pypi: tools with that Python, and UV_PYTHON_PREFERENCE=only-system
+      # keeps uv from downloading one.
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: uv python@3.11
+          cache: false
+      - id: lock
+        name: Run mise lock
+        shell: bash
+        run: |
+          set -o pipefail
+          mise lock 2>&1 | tee "$RUNNER_TEMP/mise-lock.log"
+          # mise only warns when it can't lock a pypi: tool's dependencies, and CI then
+          # fails on the incomplete entry. Stop here instead of pushing it.
+          if grep -q "dependency graph unavailable" "$RUNNER_TEMP/mise-lock.log"; then
+            echo "::error::mise lock couldn't lock a pypi: tool's dependencies. See the warning above."
+            exit 1
+          fi
+          if [ -z "$(git status --porcelain .config/mise)" ]; then
+            echo "mise.lock is up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git status --short .config/mise
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - if: ${{ steps.lock.outputs.changed == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mise-lock
+          path: .config/mise/
+          include-hidden-files: true
+          retention-days: 1
+
+  # Installs and runs nothing from the PR: it only copies lock's files and pushes them.
+  push:
+    needs: lock
+    if: ${{ needs.lock.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # push the lock files to the PR branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          persist-credentials: false
+      # push-to-pr's `from` mirrors the repository root, so put the artifact under .config/mise.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mise-lock
+          path: ${{ runner.temp }}/locked/.config/mise
+      # Only the lock files: the config is the PR's own. It does nothing when the branch has
+      # moved on since lock ran, and the run for the new commit locks again.
+      - uses: FlavioAmurrioCS/actions/push-to-pr@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        with:
+          from: ${{ runner.temp }}/locked
+          paths: |
+            .config/mise/mise.lock
+            .config/mise/locks
+          message: Update mise.lock

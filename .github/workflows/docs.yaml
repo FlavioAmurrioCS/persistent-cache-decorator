@@ -2,26 +2,53 @@
 ---
 name: Documentation
 on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - .github/workflows/docs.yaml
+      - docs/**
+      - mkdocs.yml
+      - pyproject.toml
+      - uv.lock
   push:
     branches:
-      - master
       - main
 permissions:
   contents: read
-  pages: write
-  id-token: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # A newer push replaces a PR's build, but never stops a deployment.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: uv python
+      - run: uv run --locked --only-group docs zensical build --clean
+      - if: ${{ github.event_name == 'push' }}
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
   deploy:
+    if: ${{ github.event_name == 'push' }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    permissions:
+      pages: write # deploy-pages creates the deployment
+      id-token: write # deploy-pages proves which workflow it comes from
     steps:
-      - uses: actions/configure-pages@v5
-      - uses: actions/checkout@v6
-      - uses: astral-sh/setup-uv@v7
-      - run: uv run --only-group docs zensical build --clean
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

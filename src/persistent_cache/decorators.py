@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import functools
 import inspect
 import os
@@ -8,14 +8,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from typing import Concatenate
 from typing import Generic
+from typing import ParamSpec
+from typing import Protocol
+from typing import Self
+from typing import TypedDict
+from typing import TypeVar
+from typing import Unpack
+from typing import cast
 from typing import overload
-
-from typing_extensions import ParamSpec
-from typing_extensions import Protocol
-from typing_extensions import Self
-from typing_extensions import TypedDict
-from typing_extensions import TypeVar
-from typing_extensions import Unpack
 
 from persistent_cache.backend import CacheBackend
 from persistent_cache.backend.json import JsonCacheBackend
@@ -81,13 +81,13 @@ class _PersistentCache(Generic[_P, _R, _CacheBackendT]):
     """  # noqa: E501
 
     __wrapped__: Callable[_P, _R]
-    __duration__: datetime.timedelta
+    __duration__: dt.timedelta
     __backend__: _CacheBackendT
 
     def __init__(
         self,
         func: Callable[_P, _R],
-        duration: datetime.timedelta,
+        duration: dt.timedelta,
         backend: _CacheBackendT,
     ) -> None:
         self.__wrapped__ = func
@@ -135,18 +135,24 @@ class _PersistentCache(Generic[_P, _R, _CacheBackendT]):
         os.makedirs(DEFAULT_CACHE_LOCATION, exist_ok=True)
 
         if not inspect.iscoroutinefunction(self.__wrapped__):
-            return self.__backend__.get_cache_or_call(
+            return cast(
+                "_R",
+                self.__backend__.get_cache_or_call(
+                    func=self.__wrapped__,
+                    args=args,
+                    kwargs=kwargs,
+                    lifespan=self.__duration__,
+                ),
+            )
+
+        return cast(
+            "_R",
+            self.__backend__.get_cache_or_call_async(
                 func=self.__wrapped__,
                 args=args,
                 kwargs=kwargs,
                 lifespan=self.__duration__,
-            )
-
-        return self.__backend__.get_cache_or_call_async(  # type: ignore[return-value]
-            func=self.__wrapped__,
-            args=args,
-            kwargs=kwargs,
-            lifespan=self.__duration__,
+            ),
         )
 
 
@@ -164,7 +170,7 @@ DEFAULT_CACHE_DURATION: _CacheDuration = {"days": 1}
 
 def persistent_cache(
     *,
-    backend: _CacheBackendT = CACHE_BACKEND_SQLITE,  # type: ignore[assignment]
+    backend: _CacheBackendT = CACHE_BACKEND_SQLITE,  # ty: ignore[invalid-parameter-default]
     **duration: Unpack[_CacheDuration],
 ) -> Callable[[Callable[_P, _R]], _PersistentCache[_P, _R, _CacheBackendT]]:
     """
@@ -181,7 +187,7 @@ def persistent_cache(
 
     """
     duration = duration or DEFAULT_CACHE_DURATION
-    mcache_duration = datetime.timedelta(**duration)
+    mcache_duration = dt.timedelta(**duration)  # pyrefly: ignore[open-unpacking]
 
     def inner(func: Callable[_P, _R]) -> _PersistentCache[_P, _R, _CacheBackendT]:
         return _PersistentCache(
@@ -259,12 +265,12 @@ class _PersistentCachedProperty(_PersistentCache[Concatenate[Instance, _P], _R, 
     def __get__(self, instance: Instance | None, owner: type[Instance]) -> Self | Callable[_P, _R]:
         if instance is None:
             return self
-        return functools.partial(self.__call__, instance)
+        return cast("Callable[_P, _R]", functools.partial(self.__call__, instance))
 
 
 def persistent_cached_property(
     *,
-    backend: _CacheBackendT = CACHE_BACKEND_SQLITE,  # type: ignore[assignment]
+    backend: _CacheBackendT = CACHE_BACKEND_SQLITE,  # ty: ignore[invalid-parameter-default]
     **duration: Unpack[_CacheDuration],
 ) -> Callable[
     [Callable[Concatenate[Instance, _P], _R]],
@@ -284,7 +290,7 @@ def persistent_cached_property(
 
     """  # noqa: E501
     duration = duration or DEFAULT_CACHE_DURATION
-    mcache_duration = datetime.timedelta(**duration)
+    mcache_duration = dt.timedelta(**duration)  # pyrefly: ignore[open-unpacking]
 
     def inner(
         func: Callable[Concatenate[Instance, _P], _R],

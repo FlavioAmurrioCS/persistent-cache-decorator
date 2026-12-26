@@ -1,0 +1,77 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+
+[settings]
+disable_update_warning = true
+experimental = true
+idiomatic_version_file_enable_tools = ["python"]
+lockfile_platforms = ["macos-arm64", "linux-arm64", "linux-x64", "windows-x64"]
+python.uv_venv_auto = "create|source"
+
+[env]
+UV_PYTHON_PREFERENCE = "only-system"
+
+[tools]
+"github:jdx/arbitre" = "3.1.0"
+"github:owenlamont/ryl" = "0.30.1"
+changie = "1.27.0"
+"pypi:system-hooks" = "2026.12.25"
+rumdl = "v0.4.3"
+shellcheck = "0.12.0"
+tombi = "1.12.2"
+uv = "0.14.0"
+vale = "3.33.1"
+zizmor = "1.33.1"
+
+[deps.uv]
+auto = true
+
+[tasks.setup]
+description = "Sync vale styles and install the pre-commit hooks"
+depends = ["setup:*"]
+
+[tasks."setup:vale"]
+description = "Download the vale styles if they are missing or outdated"
+run = "vale sync --if-needed --plain-progress"
+
+[tasks."setup:pre-commit"]
+description = "Install the pre-commit git hook and its environments"
+run = "uv run pre-commit install --install-hooks"
+
+[tasks.lint]
+description = "Run all pre-commit hooks on every file"
+run = "uv run pre-commit run --all-files"
+
+[tasks.test]
+description = "Run the test suite with pytest"
+run = "uv run pytest"
+
+[tasks.release]
+description = "Roll the changie fragments into a release: CHANGELOG.md and .changes/<version>.md"
+usage = 'arg "[version]" default="auto" help="auto, major, minor, patch, or vX.Y.Z. auto picks the bump from the fragment kinds."'
+# Linux `sh` is dash, which rejects `pipefail`.
+shell = "bash -c"
+run = """
+set -euo pipefail
+version="${usage_version:-auto}"
+case "$version" in
+  auto | major | minor | patch) version="$(changie next "$version")" ;;
+esac
+if [[ ! "$version" =~ ^v[0-9]+\\.[0-9]+\\.[0-9]+$ ]]; then
+  echo "version must be auto, major, minor, patch or vX.Y.Z, got $version" >&2
+  exit 1
+fi
+if git rev-parse -q --verify "refs/tags/$version" > /dev/null; then
+  echo "tag $version already exists; pass a later version" >&2
+  exit 1
+fi
+if ! compgen -G ".changes/unreleased/*.yaml" > /dev/null; then
+  echo "no fragments in .changes/unreleased; add one with 'changie new'" >&2
+  exit 1
+fi
+# UTC, so the heading date doesn't depend on the machine's time zone.
+TZ=UTC changie batch "$version"
+changie merge
+# The package version lives in pyproject.toml, without the leading v.
+uv version --no-sync "${version#v}"
+echo "Prepared $version"
+"""

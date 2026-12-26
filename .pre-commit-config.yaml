@@ -1,84 +1,68 @@
 # yaml-language-server: $schema=https://www.schemastore.org/pre-commit-config.json
 ---
-ci:
-  skip:
-    - uv-lock
-    - taplo-lint
-    - uv-mypy
-    - uv-pyrefly
-    - uv-ty
-    - uv-pyright
-    - uv-test
+default_install_hook_types: [pre-commit, commit-msg]
+# Generated files: changie writes the changelog (`mise run release`), and
+# `mise lock` writes the lock files. The YAML fragments in .changes/unreleased
+# stay included for changie-check.
+# docs/example/ has Zensical's sample pages. Formatting them changes the site.
+exclude: ^(CHANGELOG\.md|\.changes/.*\.md|\.config/mise/(mise\.lock|locks/.*)|docs/example/.*)$
 repos:
-  - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.9.14
+  - repo: https://github.com/FlavioAmurrioCS/system-hooks
+    rev: v2026.12.25 # Run `pre-commit autoupdate` to get the latest
     hooks:
-      - id: uv-lock
-      - id: uv-export
-  - repo: https://github.com/ComPWA/mirrors-taplo
-    rev: "v0.9.3"
-    hooks:
-      - id: taplo-format
-      - id: taplo-lint
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.7
-    hooks:
+      # - id: mado
       - id: ruff-check
-        types_or: [python, pyi, jupyter]
-        args: [--fix]
       - id: ruff-format
-        types_or: [python, pyi, jupyter]
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
-    hooks:
-      - id: trailing-whitespace
-      - id: end-of-file-fixer
-      - id: check-yaml
-      - id: debug-statements
-      - id: name-tests-test
-      - id: requirements-txt-fixer
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.19.0
-    hooks:
-      - id: mypy
-  - repo: local
-    hooks:
-      - id: uv-mypy
-        name: uv-mypy
-        entry: env VIRTUAL_ENV= uv run mypy
-        args: [--ignore-missing-imports, --scripts-are-modules]
-        language: python
-        'types_or': [python, pyi]
-        require_serial: true
-        additional_dependencies: [uv]
-      - id: uv-pyrefly
-        name: uv-pyrefly
-        entry: env VIRTUAL_ENV= uv run --group types_other pyrefly check
-        language: python
-        'types_or': [python, pyi]
-        require_serial: true
-        additional_dependencies: [uv]
-        stages: [manual]
-      - id: uv-ty
-        name: uv-ty
-        entry: env VIRTUAL_ENV= uv run --group types_other ty check
-        language: python
-        'types_or': [python, pyi]
-        require_serial: true
-        additional_dependencies: [uv]
-        stages: [manual]
-      - id: uv-pyright
-        name: uv-pyright
-        entry: env VIRTUAL_ENV= uv run --group types_other pyright
-        language: python
-        'types_or': [python, pyi]
-        require_serial: true
-        additional_dependencies: [uv]
-      - id: uv-test
-        name: uv-test
-        entry: env VIRTUAL_ENV= uv run pytest
-        language: python
-        types: [python]
-        pass_filenames: false
-        always_run: true
-        additional_dependencies: [uv]
+      - id: ty
+      # - id: pip-compile
+      # - id: uv-audit
+      # - id: uv-export
+      # - id: uv-lock
+      # - id: uv-sync
+      # - id: betterleaks
+      # - id: taplo-format
+      # - id: taplo-lint
+      # - id: shuck
+      - id: pyrefly-check
+      # - id: uv-to-pipfile
+      # - id: gitleaks
+      # - id: hadolint
+      # - id: jactionlint
+      - id: ryl-check
+      - id: ryl-check-markdown
+      - id: ryl-format
+      - id: ryl-format-markdown
+      # - id: oxfmt
+      # - id: oxlint
+      # - id: check-added-large-files
+      # - id: check-yaml
+      # - id: end-of-file-fixer
+      # - id: name-tests-test
+      # - id: trailing-whitespace
+      # - id: check-jsonschema
+      # - id: check-metaschema
+      # - id: renovate-config-validator
+      # - id: actionlint
+      - id: rumdl-check
+      - id: rumdl-fmt
+      # - id: shfmt
+      # - id: shellcheck
+      # - id: ripsecrets
+      # - id: sourcemeta-jsonschema-lint
+      - id: tombi-format
+      - id: tombi-lint
+      # - id: trufflehog
+      - id: vale
+      - id: vale-commit-msg
+      # - id: vale-sync
+      - id: zizmor
+      - id: arbitre
+      # - id: bash-syntax-check
+      - id: changie-check
+      # Code changes need a changelog entry. Docs, tests and CI don't.
+      - id: changelog-check
+        args: [src/]
+      # - id: mise-fmt
+      - id: mise-lock
+      # - id: oxfmt-json
+      # - id: oxfmt-yaml

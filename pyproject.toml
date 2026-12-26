@@ -1,186 +1,130 @@
 #:schema https://www.schemastore.org/pyproject.json
+
 [build-system]
-requires = ["hatchling", "hatch-vcs"]
-build-backend = "hatchling.build"
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
 
 [project]
 name = "persistent-cache-decorator"
-dynamic = ["version"]
+version = "0.1.11"
 description = "A decorator for caching functions that provides persistence to JSON, pickle, or SQLite"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
+license-files = ["LICENSE"]
 license = "MIT"
 keywords = ["cache", "decorator", "persistence", "JSON", "pickle", "SQLite"]
-authors = [
-  { name = "Flavio Amurrio", email = "25621374+FlavioAmurrioCS@users.noreply.github.com" },
-]
+authors = [{ name = "Flavio Amurrio", email = "25621374+FlavioAmurrioCS@users.noreply.github.com" }]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Programming Language :: Python",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Programming Language :: Python :: Implementation :: CPython",
   "Programming Language :: Python :: Implementation :: PyPy",
+  "Typing :: Typed",
 ]
-dependencies = [
-  "typing-extensions",
-]
-
-[project.optional-dependencies]
+dependencies = []
 
 [dependency-groups]
 dev = [
   { include-group = "test" },
   { include-group = "types" },
+  { include-group = "lint" },
 ]
 test = [
   "pytest",
-  "tomli ; python_version < '3.11'",
-  "requests",
-  "httpx",
   "pytest-asyncio",
-]
-types_packages = [
-  { include-group = "test" },
-  "typing-extensions",
+  "pytest-cov",
 ]
 types = [
-  { include-group = "types_packages" },
-  "mypy",
+  "ty>=1.5.0",
+  "pyrefly>=1.5.3",
+  { include-group = "test" },
 ]
-types_other = [
-  { include-group = "types_packages" },
-  "pyrefly",
-  "pyright[nodejs]",
-  "ty",
+lint = [
+  "pre-commit>=4.5.0",
+  "ruff>=0.17.8",
 ]
 docs = [
   "zensical",
   "mkdocs-material",
   "mkdocs-marimo",
   "pymdown-extensions",
+  # `mkdocs serve` stops reloading with later versions:
+  # https://github.com/mkdocs/mkdocs/issues/4032
   "click==8.2.1",
 ]
-
-[project.urls]
-Documentation = "https://github.com/FlavioAmurrioCS/persistent-cache-decorator#readme"
-Issues = "https://github.com/FlavioAmurrioCS/persistent-cache-decorator/issues"
-Source = "https://github.com/FlavioAmurrioCS/persistent-cache-decorator"
 
 [project.scripts]
 dev-cache = "persistent_cache.cli:main"
 
-###############################################################################
-# region: hatch
-###############################################################################
-[tool.hatch.version]
-source = "vcs"
+[project.urls]
+Documentation = "https://github.com/FlavioAmurrioCS/persistent-cache-decorator#readme"
+Changelog = "https://github.com/FlavioAmurrioCS/persistent-cache-decorator/blob/main/CHANGELOG.md"
+Issues = "https://github.com/FlavioAmurrioCS/persistent-cache-decorator/issues"
+Source = "https://github.com/FlavioAmurrioCS/persistent-cache-decorator"
 
-[tool.hatch.build.hooks.vcs]
-version-file = "src/persistent_cache/_version.py"
-
-[tool.hatch.build.targets.wheel]
-packages = [
-  "src/persistent_cache",
-]
-
-[tool.hatch.envs.hatch-test]
-dependency-groups = [
-  "test",
-]
-
-[tool.hatch.envs.types]
-dependency-groups = [
-  "types",
-]
-
-[tool.hatch.envs.types.scripts]
-check = "mypy --install-types --non-interactive {args:src/persistent_cache tests}"
-
-[[tool.hatch.envs.hatch-test.matrix]]
-python = [
-  "3.10",
-  "3.11",
-  "3.12",
-  "3.13",
-  "3.14",
-]
-###############################################################################
-# endregion: hatch
-###############################################################################
-
-###############################################################################
+################################################################################
 # region: uv
-###############################################################################
-[tool.uv.pip]
-index-url = "https://pypi.org/simple"
-###############################################################################
+################################################################################
+[tool.uv.build-backend]
+# The default is the project name, persistent_cache_decorator.
+module-name = "persistent_cache"
+################################################################################
 # endregion: uv
-###############################################################################
+################################################################################
 
-###############################################################################
+################################################################################
+# region: pytest
+################################################################################
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["tests"]
+# strict: strict_config, strict_markers, strict_parametrization_ids, strict_xfail
+strict = true
+addopts = ["-ra", "--cov"]
+asyncio_default_fixture_loop_scope = "function"
+################################################################################
+# endregion: pytest
+################################################################################
+
+################################################################################
 # region: coverage
-###############################################################################
+################################################################################
 [tool.coverage.run]
 source_pkgs = ["persistent_cache", "tests"]
 branch = true
 parallel = true
-omit = [
-]
+omit = []
 
 [tool.coverage.paths]
-persistent_cache = ["src/persistent_cache"]
-tests = ["tests"]
+persistent_cache = ["src/persistent_cache", "*/src/persistent_cache"]
+tests = ["tests", "*/tests"]
 
 [tool.coverage.report]
+show_missing = true
 exclude_lines = [
   "no cov",
   "if __name__ == .__main__.:",
   "if TYPE_CHECKING:",
 ]
-###############################################################################
+################################################################################
 # endregion: coverage
-###############################################################################
+################################################################################
 
-###############################################################################
-# region: pyright
-###############################################################################
-[tool.pyright]
-pythonVersion = "3.10"
-###############################################################################
-# endregion: pyright
-###############################################################################
-
-###############################################################################
-# region: mypy
-###############################################################################
-[tool.mypy]
-python_version = "3.10"
-check_untyped_defs = true
-disallow_any_generics = true
-disallow_incomplete_defs = true
-disallow_untyped_defs = true
-no_implicit_optional = true
-warn_redundant_casts = true
-warn_unused_ignores = true
-###############################################################################
-# endregion: mypy
-###############################################################################
-
-###############################################################################
+################################################################################
 # region: ruff
-###############################################################################
-[tool.hatch.envs.hatch-static-analysis]
-config-path = "none"
-
+################################################################################
 [tool.ruff.lint.isort]
 force-single-line = true
 
 [tool.ruff]
 line-length = 100
+# Formatting the sample pages changes the documentation site.
+extend-exclude = ["docs/example"]
 
 [tool.ruff.lint]
 select = [
@@ -188,13 +132,14 @@ select = [
 ]
 ignore = [
   "COM812",  # missing-trailing-comma
-  "D",       # pydocstyle
+  "CPY001",  # missing-copyright
+  "D",  # pydocstyle
   "ERA001",  # commented-out-code
   "EXE003",  # shebang-missing-python
   "ISC001",  # single-line-implicit-string-concatenation
-  "PTH",     # flake8-use-pathlib
-  "T20",     # flake8-print
-  "PLC0415", # import-outside-top-level
+  "PTH",  # flake8-use-pathlib
+  "T20",  # flake8-print
+  "PLC0415",  # import-outside-top-level
 ]
 
 [tool.ruff.format]
@@ -203,8 +148,29 @@ docstring-code-line-length = 100
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = [
-  "S101",
+  "PLR2004",  # magic-value-comparison
+  "S101",  # assert
 ]
-###############################################################################
+################################################################################
 # endregion: ruff
-###############################################################################
+################################################################################
+
+################################################################################
+# region: type-checkers
+################################################################################
+[tool.pyrefly]
+# https://pyrefly.org/en/docs/configuration/
+preset = "strict"
+
+[tool.pyrefly.errors]
+# typing.override needs Python 3.12.
+missing-override-decorator = false
+
+[tool.ty.rules]
+# https://docs.astral.sh/ty/reference/configuration/
+all = "error"
+# typing.override needs Python 3.12.
+missing-override-decorator = "ignore"
+################################################################################
+# endregion: type-checkers
+################################################################################

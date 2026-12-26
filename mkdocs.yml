@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://squidfunk.github.io/mkdocs-material/schema.json
 ---
-site_name: "persistent-cache-decorator"
-site_url: "https://FlavioAmurrioCS.github.io/persistent-cache-decorator/"
-site_description: "Documentation for persistent-cache-decorator"
-site_author: "Flavio Amurrio"
+site_name: persistent-cache-decorator
+site_url: https://FlavioAmurrioCS.github.io/persistent-cache-decorator/
+site_description: Documentation for persistent-cache-decorator
+site_author: Flavio Amurrio
 copyright: |
   Copyright &copy; 2025 Flavio Amurrio
 theme:

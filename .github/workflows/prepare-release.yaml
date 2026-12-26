@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=https://www.schemastore.org/github-workflow.json
+---
+# Opens or updates the `chore(release): vX.Y.Z` PR that rolls the pending
+# changie fragments into CHANGELOG.md and sets the version in pyproject.toml.
+# Merging it runs release.yaml.
+name: prepare-release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .changes/unreleased/**
+  workflow_dispatch:
+    inputs:
+      version:
+        description: auto, major, minor, patch, or vX.Y.Z.
+        required: false
+        type: string
+        default: auto
+
+permissions: {}
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the release branch
+      pull-requests: write # open or update the release PR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags, so an existing version is refused
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          # uv version relocks, which needs the Python in .python-version.
+          install_args: changie uv python@3.11
+          cache: false
+      - id: changie
+        uses: FlavioAmurrioCS/actions/changie@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        with:
+          version: ${{ inputs.version || 'auto' }}
+      # The package version lives in pyproject.toml and uv.lock, without the leading v.
+      - if: ${{ steps.changie.outputs.changed == 'true' }}
+        env:
+          VERSION: ${{ steps.changie.outputs.version }}
+        run: uv version --no-sync "${VERSION#v}"
+      - if: ${{ steps.changie.outputs.changed == 'true' }}
+        uses: FlavioAmurrioCS/actions/sticky-pr@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        with:
+          branch: chore/release
+          title: "chore(release): ${{ steps.changie.outputs.version }}"
+          add-paths: |
+            .changes
+            CHANGELOG.md
+            pyproject.toml
+            uv.lock

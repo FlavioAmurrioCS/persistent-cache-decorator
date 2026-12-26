@@ -1,0 +1,20 @@
+#:schema https://www.schemastore.org/tombi.json
+################################################################################
+# Location Docs: https://github.com/tombi-toml/tombi/blob/main/docs/src/routes/docs/configuration.mdx#search-priority
+# Location User: ~/.config/tombi/config.toml
+# Location Repo: ./.config/tombi.toml
+# Location Check: tombi lint -v 2>&1 | grep 'found at'
+################################################################################
+
+[files]
+exclude = ["uv.lock", "mise.lock", ".config/mise/locks/**/uv.lock"]
+
+[lint.rules]
+tables-out-of-order = "off"
+
+[schema]
+strict = false
+
+[schema.format.rules]
+array-values-order.enabled = false
+table-keys-order.enabled = false

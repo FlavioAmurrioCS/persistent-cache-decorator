@@ -1,0 +1,6 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>FlavioAmurrioCS/renovate-config"],
+  "enabledManagers": ["copier", "github-actions", "mise", "pep621", "pre-commit"],
+  "gitIgnoredAuthors": ["41898282+github-actions[bot]@users.noreply.github.com"]
+}

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import atexit
-import datetime
+import datetime as dt
 import functools
 import json
 from contextlib import suppress
@@ -79,13 +79,13 @@ class JsonCacheBackend(AbstractCacheBackend[str, Any]):
     def decode(self, *, data: Any) -> Any:  # noqa: ANN401
         return data
 
-    def get(self, *, key: tuple[str, str]) -> tuple[datetime.datetime, Any] | None:
+    def get(self, *, key: tuple[str, str]) -> tuple[dt.datetime, Any] | None:
         funcname, args_key = key
         result_pair = self.data.get(funcname, {}).get(args_key, None)
         if result_pair is None:
             return None
         date, data = result_pair
-        return datetime.datetime.fromtimestamp(date), data  # noqa: DTZ006
+        return dt.datetime.fromtimestamp(date), data  # noqa: DTZ006
 
     def delete(self, *, key: tuple[str, str]) -> None:
         funcname, args_key = key
@@ -95,7 +95,7 @@ class JsonCacheBackend(AbstractCacheBackend[str, Any]):
     def put(self, *, key: tuple[str, str], data: Any) -> None:  # noqa: ANN401
         funcname, args_key = key
         self.data.setdefault(funcname, {})[args_key] = (
-            datetime.datetime.now().timestamp(),  # noqa: DTZ005
+            dt.datetime.now().timestamp(),  # noqa: DTZ005
             data,
         )
 
@@ -108,4 +108,4 @@ class JsonCacheBackend(AbstractCacheBackend[str, Any]):
             func (Callable[..., Any]): The function to delete the cached results for.
 
         """
-        self.data.pop(func.__qualname__, None)
+        self.data.pop(func.__qualname__, None)  # ty: ignore[missing-attribute]

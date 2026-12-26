@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 import functools
 import pickle
 import sqlite3
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import cast
 
 from persistent_cache.backend import AbstractCacheBackend
 from persistent_cache.backend import CacheBackendDecodeError
@@ -112,9 +113,7 @@ class SqliteCacheBackend(AbstractCacheBackend[tuple[bytes, bytes], bytes]):
         except (pickle.PickleError, TypeError) as e:
             raise CacheBackendDecodeError(e) from None
 
-    def get(
-        self, *, key: tuple[str, tuple[bytes, bytes]]
-    ) -> tuple[datetime.datetime, bytes] | None:
+    def get(self, *, key: tuple[str, tuple[bytes, bytes]]) -> tuple[dt.datetime, bytes] | None:
         func_key, (args_key, kwargs_key) = key
         self.cursor.execute(
             """
@@ -123,12 +122,12 @@ class SqliteCacheBackend(AbstractCacheBackend[tuple[bytes, bytes], bytes]):
         """,
             (func_key, args_key, kwargs_key),
         )
-        cached_result = self.cursor.fetchone()
-        if not cached_result:
+        cached_result = cast("tuple[bytes, str] | None", self.cursor.fetchone())
+        if cached_result is None:
             return None
 
         pickled_result, timestamp = cached_result
-        cached_time = datetime.datetime.strptime(  # noqa: DTZ007
+        cached_time = dt.datetime.strptime(  # noqa: DTZ007
             timestamp,
             "%Y-%m-%d %H:%M:%S",
         )
