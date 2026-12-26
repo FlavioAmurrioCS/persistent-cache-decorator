@@ -6,7 +6,7 @@ build-backend = "uv_build"
 
 [project]
 name = "persistent-cache-decorator"
-version = "0.1.11"
+version = "0.2.0"
 description = "A decorator for caching functions that provides persistence to JSON, pickle, or SQLite"
 readme = "README.md"
 requires-python = ">=3.11"
