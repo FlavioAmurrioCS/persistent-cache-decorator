@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import atexit
 import datetime as dt
 import os
 import pickle
@@ -286,6 +287,51 @@ def test_damaged_file_is_ignored(backend_type: type[JsonCacheBackend], tmp_path:
     path = tmp_path / "data"
     path.write_text("damaged", encoding="utf-8")
     assert backend_type(str(path)).data == {}
+
+
+@pytest.mark.parametrize("backend_type", [JsonCacheBackend, PickleCacheBackend])
+def test_result_that_cannot_be_stored_does_not_lose_the_others(
+    backend_type: type[JsonCacheBackend], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = str(tmp_path / "data")
+    backend = backend_type(path)
+    good = persistent_cache(backend=backend, hours=1)(sample)
+    bad = persistent_cache(backend=backend, hours=1)(threading.Lock)
+    assert good("before") == ["before"]
+    assert bad() is bad()  # It's still cached until the program ends.
+    assert good("after") == ["after"]
+    backend.__save__()
+    atexit.unregister(backend.__save__)  # A second save would repeat the warning.
+    assert "Not saving a result of" in caplog.text
+
+    saved = backend_type(path).data
+    assert list(saved) == [get_function_identifier(sample)]
+    assert [value for _, value in saved[get_function_identifier(sample)].values()] == [
+        ["before"],
+        ["after"],
+    ]
+
+
+def test_cache_clear_only_clears_its_function(backend: Backend) -> None:
+    counter = Counter()
+    cached = persistent_cache(backend=backend, hours=1)(counter.run)
+    results = ["kept"]
+    other = persistent_cache(backend=backend, hours=1)(results.pop)
+    assert [cached(1), cached(2), other()] == [1, 2, "kept"]
+    cached.cache_clear()
+    assert [cached(1), cached(2), other()] == [3, 4, "kept"]
+
+
+@pytest.mark.parametrize("backend_type", [JsonCacheBackend, PickleCacheBackend])
+def test_cache_clear_is_saved(backend_type: type[JsonCacheBackend], tmp_path: Path) -> None:
+    path = str(tmp_path / "data")
+    first = backend_type(path)
+    persistent_cache(backend=first, hours=1)(sample)(1)
+    first.__save__()
+    second = backend_type(path)
+    persistent_cache(backend=second, hours=1)(sample).cache_clear()
+    second.__save__()
+    assert backend_type(path).data == {}
 
 
 def test_sqlite_returns_a_result_that_it_cannot_store(

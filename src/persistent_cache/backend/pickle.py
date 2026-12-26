@@ -54,6 +54,7 @@ class PickleCacheBackend(JsonCacheBackend):
             str: The path to the file where the cached data was saved.
 
         """
+        serialized = self._serialize(pickle.dumps)
         with open(self.file_path, "wb") as f:
-            pickle.dump(self.data, f)
+            f.write(serialized)
         return self.file_path
