@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-from time import perf_counter
-from time import sleep
 from typing import TYPE_CHECKING
 from typing import NamedTuple
 from unittest.mock import patch
@@ -22,6 +20,15 @@ if TYPE_CHECKING:
 Backend = SqliteCacheBackend | PickleCacheBackend | JsonCacheBackend
 
 
+# The arguments of each call that wasn't answered from the cache.
+CALLS: list[float] = []
+
+
+@pytest.fixture(autouse=True)
+def _no_calls() -> None:
+    CALLS.clear()
+
+
 def assert_file(backend: Backend) -> None:
     assert os.path.exists(backend.__save__())
 
@@ -32,12 +39,13 @@ class Person(NamedTuple):
 
 
 def _foo(*, time: float) -> Person:
-    sleep(time)
+    CALLS.append(time)
     return Person("John", int(time))
 
 
 async def _foo_async(*, time: float) -> Person:
-    await asyncio.sleep(time)
+    await asyncio.sleep(0)
+    CALLS.append(time)
     return Person("John", int(time))
 
 
@@ -53,20 +61,19 @@ def test_persistent_cache(cache_backend: type[Backend], tmp_path: Path) -> None:
     backend = cache_backend(str(tmp_path / "cache"))
     foo = persistent_cache(backend=backend, seconds=4)(_foo)
 
-    sleep_time = 0.2
+    seconds = 0.2
     loop = 4
 
-    start = perf_counter()
     for _ in range(loop):
-        result = foo(time=sleep_time)
+        result = foo(time=seconds)
 
-    assert perf_counter() - start < sleep_time * loop
+    assert [seconds] == CALLS
     assert_file(backend)
     if isinstance(backend, (JsonCacheBackend, PickleCacheBackend)):
         del backend.data
     if not isinstance(backend, JsonCacheBackend):
-        result = foo(time=sleep_time)
-        assert result == Person("John", int(sleep_time))
+        result = foo(time=seconds)
+        assert result == Person("John", int(seconds))
     foo.cache_clear()
     assert_file(backend)
 
@@ -79,20 +86,19 @@ def test_persistent_cache_methods(cache_backend: type[Backend], tmp_path: Path) 
     temp = Temp()
     temp.foo = persistent_cache(backend=backend, seconds=4)(temp.foo)  # pyrefly: ignore[method-assign]
 
-    sleep_time = 0.2
+    seconds = 0.2
     loop = 4
 
-    start = perf_counter()
     for _ in range(loop):
-        result = temp.foo(time=sleep_time)
+        result = temp.foo(time=seconds)
 
-    assert perf_counter() - start < sleep_time * loop
+    assert [seconds] == CALLS
     assert_file(backend)
     if isinstance(backend, (JsonCacheBackend, PickleCacheBackend)):
         del backend.data
     if not isinstance(backend, JsonCacheBackend):
-        result = temp.foo(time=sleep_time)
-        assert result == Person("John", int(sleep_time))
+        result = temp.foo(time=seconds)
+        assert result == Person("John", int(seconds))
     temp.foo.cache_clear()  # ty: ignore[missing-attribute]
     assert_file(backend)
 
@@ -112,20 +118,19 @@ def test_persistent_cache_methods2(cache_backend: type[Backend], tmp_path: Path)
     ):
         temp = Temp()
 
-        sleep_time = 0.2
+        seconds = 0.2
         loop = 4
 
-        start = perf_counter()
         for _ in range(loop):
-            result = temp.foo(time=sleep_time)
+            result = temp.foo(time=seconds)
 
-        assert perf_counter() - start < sleep_time * loop
+        assert [seconds] == CALLS
         assert_file(backend)
         if isinstance(backend, (JsonCacheBackend, PickleCacheBackend)):
             del backend.data
         if not isinstance(backend, JsonCacheBackend):
-            result = temp.foo(time=sleep_time)
-            assert result == Person("John", int(sleep_time))
+            result = temp.foo(time=seconds)
+            assert result == Person("John", int(seconds))
         Temp.foo.cache_clear()  # ty: ignore[missing-attribute]  # pyrefly: ignore[missing-attribute]
         assert_file(backend)
 
@@ -141,19 +146,18 @@ async def test_persistent_cache_async(cache_backend: type[Backend], tmp_path: Pa
     backend = cache_backend(str(tmp_path / "cache"))
     foo = persistent_cache(backend=backend, seconds=4)(_foo_async)
 
-    sleep_time = 0.2
+    seconds = 0.2
     loop = 4
 
-    start = perf_counter()
     for _ in range(loop):
-        result = await foo(time=sleep_time)
+        result = await foo(time=seconds)
 
-    assert perf_counter() - start < sleep_time * loop
+    assert [seconds] == CALLS
     assert_file(backend)
     if isinstance(backend, (JsonCacheBackend, PickleCacheBackend)):
         del backend.data
     if not isinstance(backend, JsonCacheBackend):
-        result = await foo(time=sleep_time)
-        assert result == Person("John", int(sleep_time))
+        result = await foo(time=seconds)
+        assert result == Person("John", int(seconds))
     foo.cache_clear()
     assert_file(backend)
