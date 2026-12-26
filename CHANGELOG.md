@@ -1,5 +1,11 @@
 # persistent-cache-decorator Change Log
 
+## v0.2.0 - 2026-12-26
+
+### Removed
+
+- Support for Python 3.10. `persistent-cache-decorator` now requires Python 3.11 or newer. Users on Python 3.10 can stay on v0.1.11.
+
 ## v0.1.11 - 2025-12-02
 
 Releases up to v0.1.11 came before this changelog. Their notes are on the
