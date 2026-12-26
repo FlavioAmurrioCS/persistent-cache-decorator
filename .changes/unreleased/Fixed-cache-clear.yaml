@@ -1,6 +1,0 @@
----
-kind: Fixed
-body: >-
-  `cache_clear()` clears the function's results with the JSON and pickle
-  backends. Before, it did nothing.
-time: 2026-12-26T08:30:01Z
