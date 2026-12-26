@@ -48,15 +48,6 @@ lint = [
   "pre-commit>=4.5.0",
   "ruff>=0.17.8",
 ]
-docs = [
-  "zensical",
-  "mkdocs-material",
-  "mkdocs-marimo",
-  "pymdown-extensions",
-  # `mkdocs serve` stops reloading with later versions:
-  # https://github.com/mkdocs/mkdocs/issues/4032
-  "click==8.2.1",
-]
 
 [project.scripts]
 dev-cache = "persistent_cache.cli:main"
@@ -123,8 +114,6 @@ force-single-line = true
 
 [tool.ruff]
 line-length = 100
-# Formatting the sample pages changes the documentation site.
-extend-exclude = ["docs/example"]
 
 [tool.ruff.lint]
 select = [

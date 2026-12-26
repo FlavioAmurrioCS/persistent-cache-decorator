@@ -14,8 +14,6 @@ template. `.copier-answers.yml` records the template version and the answers.
   folder.
 - `src/persistent_cache/backend/`: the JSON, pickle and SQLite backends.
 - `src/persistent_cache/cli.py`: the `dev-cache` command.
-- `docs/` and `mkdocs.yml`: the documentation site. `docs.yaml` builds it with
-  Zensical on PRs, and deploys it to GitHub Pages on each push to `main`.
 - `tests/`: pytest tests, named `*_test.py`.
 - `.config/`: tool configuration. `mise/config.toml` pins every tool and
   defines the tasks, `mise/conf.d/python.toml` lists the Python versions, and
@@ -36,7 +34,6 @@ mise install          # tools and Python versions from .config/mise
 mise run setup        # vale styles and git hooks, once per clone
 mise run lint         # every pre-commit hook on every file
 mise run test         # pytest with coverage
-uv run --only-group docs zensical serve  # preview the documentation
 changie new           # add a changelog entry
 ```
 

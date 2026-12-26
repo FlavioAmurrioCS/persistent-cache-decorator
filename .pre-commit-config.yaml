@@ -4,8 +4,7 @@ default_install_hook_types: [pre-commit, commit-msg]
 # Generated files: changie writes the changelog (`mise run release`), and
 # `mise lock` writes the lock files. The YAML fragments in .changes/unreleased
 # stay included for changie-check.
-# docs/example/ has Zensical's sample pages. Formatting them changes the site.
-exclude: ^(CHANGELOG\.md|\.changes/.*\.md|\.config/mise/(mise\.lock|locks/.*)|docs/example/.*)$
+exclude: ^(CHANGELOG\.md|\.changes/.*\.md|\.config/mise/(mise\.lock|locks/.*))$
 repos:
   - repo: https://github.com/FlavioAmurrioCS/system-hooks
     rev: v2026.12.25 # Run `pre-commit autoupdate` to get the latest

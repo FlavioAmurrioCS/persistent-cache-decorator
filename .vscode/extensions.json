@@ -5,7 +5,6 @@
     "astral-sh.ty",
     "tombi-toml.tombi",
     "owenlamont.ryl",
-    "redhat.vscode-yaml",
     "chrischinchilla.vale-vscode"
   ],
   "unwantedRecommendations": ["ms-python.vscode-python-envs"]

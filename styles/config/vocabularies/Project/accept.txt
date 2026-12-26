@@ -7,4 +7,3 @@ ty
 persistent-cache-decorator
 persistent_cache
 zizmor
-Zensical
