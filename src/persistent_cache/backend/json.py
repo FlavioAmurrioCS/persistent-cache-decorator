@@ -4,15 +4,21 @@ import atexit
 import datetime as dt
 import functools
 import json
+import logging
 from contextlib import suppress
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import TypeVar
 
 from persistent_cache.backend import AbstractCacheBackend
 from persistent_cache.backend import get_function_identifier
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+logger = logging.getLogger(__name__)
+
+_SERIALIZED_T = TypeVar("_SERIALIZED_T", str, bytes)
 
 
 class JsonCacheBackend(AbstractCacheBackend[str, Any]):
@@ -64,9 +70,31 @@ class JsonCacheBackend(AbstractCacheBackend[str, Any]):
             str: The path to the JSON file.
 
         """
+        serialized = self._serialize(json.dumps)
         with open(self.file_path, "w") as f:
-            json.dump(self.data, f)
+            f.write(serialized)
         return self.file_path
+
+    def _serialize(self, dumps: Callable[[object], _SERIALIZED_T]) -> _SERIALIZED_T:
+        """
+        Serializes the cached results, without those that can't be serialized.
+
+        This happens before the file is opened, because opening it for writing empties it.
+        """
+        try:
+            return dumps(self.data)
+        except Exception as e:  # noqa: BLE001
+            logger.debug("Looking for the results that can't be saved: %s", e)
+        storable: dict[str, dict[str, tuple[float, Any]]] = {}
+        for funcname, entries in self.data.items():
+            for args_key, entry in entries.items():
+                try:
+                    dumps(entry)
+                except Exception as e:  # noqa: BLE001
+                    logger.warning("Not saving a result of %s: %s", funcname, e)
+                else:
+                    storable.setdefault(funcname, {})[args_key] = entry
+        return dumps(storable)
 
     def hash_key(
         self, *, func: Callable[..., Any], args: tuple[Any, ...], kwargs: dict[str, Any]
@@ -108,4 +136,4 @@ class JsonCacheBackend(AbstractCacheBackend[str, Any]):
             func (Callable[..., Any]): The function to delete the cached results for.
 
         """
-        self.data.pop(func.__qualname__, None)  # ty: ignore[missing-attribute]
+        self.data.pop(get_function_identifier(func), None)
