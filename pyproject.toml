@@ -76,7 +76,8 @@ minversion = "9.0"
 testpaths = ["tests"]
 # strict: strict_config, strict_markers, strict_parametrization_ids, strict_xfail
 strict = true
-addopts = ["-ra", "--cov"]
+# --cov takes a file name that comes right after it as its value, so it goes first.
+addopts = ["--cov", "-ra"]
 asyncio_default_fixture_loop_scope = "function"
 ################################################################################
 # endregion: pytest
