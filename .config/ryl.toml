@@ -10,7 +10,7 @@
 # compatible with Prettier (the VS Code default YAML formatter) and `oxfmt-yaml`.
 
 indent-width = 2
-exclude = ["styles/", ".copier-answers.yml"]
+exclude = ["styles/", ".copier-answers.yml", "pnpm-lock.yaml", ".config/mise/locks/", ".changes/"]
 
 # Prettier's YAML style
 [format]
