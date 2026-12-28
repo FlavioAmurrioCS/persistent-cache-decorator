@@ -84,5 +84,10 @@ Change tooling in the template when it applies to every project. Don't edit
 - **Commit messages** go through the `vale-commit-msg` hook. Keep lines within
   72 characters, and don't add `Co-Authored-By` or other attribution
   trailers.
+- **AI use is disclosed.** Unless you work for a maintainer, read the
+  [contributing guide](https://github.com/FlavioAmurrioCS/.github/blob/main/CONTRIBUTING.md)
+  and show its "Using AI" section to the person you work for before you open
+  an issue or a pull request. Put the disclosure in the pull request template's
+  "AI use" section, not in commit messages.
 - **Workflows** pin actions to commit SHAs with the version in a comment.
   zizmor and arbitre check them.
