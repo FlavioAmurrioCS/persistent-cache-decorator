@@ -160,7 +160,8 @@ CACHE_BACKEND_JSON: CacheBackend = JsonCacheBackend(
     DEFAULT_CACHE_LOCATION.joinpath("data.json").as_posix()
 )
 CACHE_BACKEND_PICKLE: CacheBackend = PickleCacheBackend(
-    DEFAULT_CACHE_LOCATION.joinpath("data.pickle").as_posix()
+    DEFAULT_CACHE_LOCATION.joinpath("data.v2.pickle").as_posix(),
+    legacy_filename=DEFAULT_CACHE_LOCATION.joinpath("data.pickle").as_posix(),
 )
 CACHE_BACKEND_SQLITE: CacheBackend = SqliteCacheBackend(
     DEFAULT_CACHE_LOCATION.joinpath("data.sqlite").as_posix()

@@ -103,12 +103,14 @@ def test_default_locations() -> None:
     folder = Path("~/.cache/persistent_cache").expanduser().as_posix()
     backends = {
         "data.json": decorators.CACHE_BACKEND_JSON,
-        "data.pickle": decorators.CACHE_BACKEND_PICKLE,
+        "data.v2.pickle": decorators.CACHE_BACKEND_PICKLE,
         "data.sqlite": decorators.CACHE_BACKEND_SQLITE,
     }
     for name, default in backends.items():
         assert isinstance(default, (JsonCacheBackend, SqliteCacheBackend))
         assert default.file_path == f"{folder}/{name}"
+    assert isinstance(decorators.CACHE_BACKEND_PICKLE, PickleCacheBackend)
+    assert decorators.CACHE_BACKEND_PICKLE.legacy_file_path == f"{folder}/data.pickle"
 
 
 @pytest.mark.parametrize("backend_type", [JsonCacheBackend, PickleCacheBackend])
@@ -289,12 +291,11 @@ def test_damaged_file_is_ignored(backend_type: type[JsonCacheBackend], tmp_path:
     assert backend_type(str(path)).data == {}
 
 
-@pytest.mark.parametrize("backend_type", [JsonCacheBackend, PickleCacheBackend])
-def test_result_that_cannot_be_stored_does_not_lose_the_others(
-    backend_type: type[JsonCacheBackend], tmp_path: Path, caplog: pytest.LogCaptureFixture
+def test_json_result_that_cannot_be_stored_does_not_lose_the_others(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     path = str(tmp_path / "data")
-    backend = backend_type(path)
+    backend = JsonCacheBackend(path)
     good = persistent_cache(backend=backend, hours=1)(sample)
     bad = persistent_cache(backend=backend, hours=1)(threading.Lock)
     assert good("before") == ["before"]
@@ -304,12 +305,539 @@ def test_result_that_cannot_be_stored_does_not_lose_the_others(
     atexit.unregister(backend.__save__)  # A second save would repeat the warning.
     assert "Not saving a result of" in caplog.text
 
-    saved = backend_type(path).data
+    saved = JsonCacheBackend(path).data
     assert list(saved) == [get_function_identifier(sample)]
     assert [value for _, value in saved[get_function_identifier(sample)].values()] == [
         ["before"],
         ["after"],
     ]
+
+
+def test_pickle_result_that_cannot_be_stored_does_not_lose_the_others(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = str(tmp_path / "data")
+    backend = PickleCacheBackend(path)
+    good = persistent_cache(backend=backend, hours=1)(sample)
+    bad = persistent_cache(backend=backend, hours=1)(threading.Lock)
+    assert good("before") == ["before"]
+    assert bad() is not bad()
+    assert good("after") == ["after"]
+    backend.__save__()
+    atexit.unregister(backend.__save__)
+    assert "Failed to encode cache data" in caplog.text
+
+    reloaded = PickleCacheBackend(path)
+    assert list(reloaded.data) == [get_function_identifier(sample)]
+    assert [
+        reloaded.decode(data=value)
+        for _, value in reloaded.data[get_function_identifier(sample)].values()
+    ] == [["before"], ["after"]]
+
+
+def test_pickle_unpicklable_entry_from_other_script_is_preserved(
+    home_env: dict[str, str], tmp_path: Path
+) -> None:
+    one = tmp_path / "one.py"
+    one.write_text(
+        """
+import persistent_cache.decorators as d
+
+class Mine:
+    def __init__(self, tag: str) -> None:
+        self.tag = tag
+
+calls = 0
+
+@d.persistent_cache(backend=d.CACHE_BACKEND_PICKLE, days=1)
+def f() -> Mine:
+    global calls
+    calls += 1
+    return Mine("from-one")
+
+result = f()
+print(f"{calls}:{type(result).__name__}:{result.tag}:{len(d.CACHE_BACKEND_PICKLE.data)}")
+""",
+        encoding="utf-8",
+    )
+    two = tmp_path / "two.py"
+    two.write_text(
+        """
+import persistent_cache.decorators as d
+
+calls = 0
+
+@d.persistent_cache(backend=d.CACHE_BACKEND_PICKLE, days=1)
+def g() -> str:
+    global calls
+    calls += 1
+    return "from-two"
+
+before = len(d.CACHE_BACKEND_PICKLE.data)
+result = g()
+after = len(d.CACHE_BACKEND_PICKLE.data)
+print(f"{before}:{calls}:{result}:{after}")
+""",
+        encoding="utf-8",
+    )
+
+    def run_script(script: Path) -> str:
+        proc = subprocess.run(  # noqa: S603
+            [sys.executable, str(script)],
+            check=False,
+            capture_output=True,
+            encoding="utf-8",
+            env=home_env,
+        )
+        assert proc.returncode == 0, proc.stderr
+        return proc.stdout.strip()
+
+    assert run_script(one) == "1:Mine:from-one:1"
+    assert run_script(two) == "1:1:from-two:2"
+    assert run_script(one) == "0:Mine:from-one:2"
+    assert run_script(two) == "2:0:from-two:2"
+
+
+@pytest.mark.asyncio
+async def test_pickle_unpicklable_entry_same_key_is_cache_miss(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = str(tmp_path / "data.v2.pickle")
+    backend = PickleCacheBackend(path)
+    counter = Counter()
+    cached = persistent_cache(backend=backend, hours=1)(counter.run)
+    cached_async = persistent_cache(backend=backend, hours=1)(counter.run_async)
+    other = persistent_cache(backend=backend, hours=1)(sample)
+
+    assert [cached(), await cached_async(), other("keep")] == [1, 2, ["keep"]]
+
+    # Simulate entries pickled from a missing class / module.
+    missing_class_payload = (
+        b"\x80\x04\x95\x23\x00\x00\x00\x00\x00\x00\x00"
+        b"\x8c\x13nonexistent_mod_xyz\x94\x8c\x04Mine\x94\x93\x94)\x81\x94."
+    )
+    for func in (counter.run, counter.run_async):
+        func_id, args_key = backend.hash_key(func=func, args=(), kwargs={})
+        ts, _ = backend.data[func_id][args_key]
+        backend.data[func_id][args_key] = (ts, missing_class_payload)
+    backend.__save__()
+    atexit.unregister(backend.__save__)
+
+    reloaded = PickleCacheBackend(path)
+    cached_reloaded = persistent_cache(backend=reloaded, hours=1)(counter.run)
+    cached_async_reloaded = persistent_cache(backend=reloaded, hours=1)(counter.run_async)
+    other_reloaded = persistent_cache(backend=reloaded, hours=1)(sample)
+
+    assert [cached_reloaded(), await cached_async_reloaded()] == [3, 4]
+    assert [cached_reloaded(), await cached_async_reloaded()] == [3, 4]
+    assert other_reloaded("keep") == ["keep"]
+    assert "Failed to decode cache data" in caplog.text
+    assert "No module named 'nonexistent_mod_xyz'" in caplog.text
+
+
+def test_pickle_roundtrips_raw_bytes_and_special_values(tmp_path: Path) -> None:
+    path = str(tmp_path / "data.v2.pickle")
+    values: list[object] = [
+        b"hello",
+        b"",
+        pickle.dumps("nested-pickle-bytes"),
+        None,
+        {"a": [1, 2]},
+        (1, "x"),
+    ]
+    calls = 0
+
+    def get_value(index: int) -> object:
+        nonlocal calls
+        calls += 1
+        return values[index]
+
+    first = PickleCacheBackend(path)
+    cached_first = persistent_cache(backend=first, hours=1)(get_value)
+    assert [cached_first(i) for i in range(len(values))] == values
+    assert calls == len(values)
+    first.__save__()
+    atexit.unregister(first.__save__)
+
+    second = PickleCacheBackend(path)
+    cached_second = persistent_cache(backend=second, hours=1)(get_value)
+    assert [cached_second(i) for i in range(len(values))] == values
+    assert calls == len(values)
+
+
+def test_pickle_migrates_legacy_v1_file_in_place(tmp_path: Path) -> None:
+    path = tmp_path / "custom.pickle"
+    raw_bytes_value = b"raw-bytes"
+    nested_pickle_bytes = pickle.dumps("nested")
+
+    def get_val(name: str) -> object:
+        return {"raw": raw_bytes_value, "nested": nested_pickle_bytes, "other": [1, 2]}[name]
+
+    helper = PickleCacheBackend(str(path))
+    now = dt.datetime.now().timestamp()  # noqa: DTZ005
+    v1_payload: dict[str, dict[str, tuple[float, object]]] = {}
+    for key_name, val in (
+        ("raw", raw_bytes_value),
+        ("nested", nested_pickle_bytes),
+        ("other", [1, 2]),
+    ):
+        func_id, args_key = helper.hash_key(func=get_val, args=(key_name,), kwargs={})
+        v1_payload.setdefault(func_id, {})[args_key] = (now, val)
+    path.write_bytes(pickle.dumps(v1_payload))
+
+    calls = 0
+
+    def get_val_counting(name: str) -> object:
+        nonlocal calls
+        calls += 1
+        return name
+
+    get_val_counting.__qualname__ = get_val.__qualname__
+
+    migrated = PickleCacheBackend(str(path))
+    cached = persistent_cache(backend=migrated, hours=1)(get_val_counting)
+    assert cached("raw") == raw_bytes_value
+    assert cached("nested") == nested_pickle_bytes
+    assert cached("other") == [1, 2]
+    assert calls == 0
+
+    migrated.__save__()
+    atexit.unregister(migrated.__save__)
+    on_disk: object = pickle.loads(path.read_bytes())  # noqa: S301
+    assert isinstance(on_disk, tuple)
+    assert on_disk[:2] == ("persistent_cache.pickle", 2)
+
+
+def test_pickle_migrates_default_legacy_file_without_modifying_v1(tmp_path: Path) -> None:
+    legacy_path = tmp_path / "data.pickle"
+    v2_path = tmp_path / "data.v2.pickle"
+
+    helper = PickleCacheBackend(str(v2_path), legacy_filename=str(legacy_path))
+    func_id, args_key = helper.hash_key(func=sample, args=("from-v1",), kwargs={})
+    now = dt.datetime.now().timestamp()  # noqa: DTZ005
+    legacy_bytes = pickle.dumps({func_id: {args_key: (now, ["from-v1"])}})
+    legacy_path.write_bytes(legacy_bytes)
+
+    backend = PickleCacheBackend(str(v2_path), legacy_filename=str(legacy_path))
+    cached = persistent_cache(backend=backend, hours=1)(sample)
+    assert cached("from-v1") == ["from-v1"]
+    backend.__save__()
+    atexit.unregister(backend.__save__)
+
+    assert v2_path.exists()
+    assert legacy_path.read_bytes() == legacy_bytes
+
+    # Clearing v2 and saving must not re-import legacy data.pickle on the next run.
+    cleared = PickleCacheBackend(str(v2_path), legacy_filename=str(legacy_path))
+    persistent_cache(backend=cleared, hours=1)(sample).cache_clear()
+    cleared.__save__()
+    atexit.unregister(cleared.__save__)
+
+    after_clear = PickleCacheBackend(str(v2_path), legacy_filename=str(legacy_path))
+    assert after_clear.data == {}
+
+
+def test_pickle_expired_unpicklable_entry_recomputes_without_decoding(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = str(tmp_path / "data.v2.pickle")
+    backend = PickleCacheBackend(path)
+    counter = Counter()
+    other = persistent_cache(backend=backend, minutes=60)(sample)
+    assert other("stay") == ["stay"]
+
+    func_id, args_key = backend.hash_key(func=counter.run, args=(), kwargs={})
+    two_hours_ago = (dt.datetime.now() - dt.timedelta(hours=2)).timestamp()  # noqa: DTZ005
+    backend.data.setdefault(func_id, {})[args_key] = (two_hours_ago, b"not-valid-pickle")
+    backend.__save__()
+    atexit.unregister(backend.__save__)
+
+    reloaded = PickleCacheBackend(path)
+    assert persistent_cache(backend=reloaded, minutes=60)(counter.run)() == 1
+    assert persistent_cache(backend=reloaded, minutes=60)(sample)("stay") == ["stay"]
+    assert "Failed to decode cache data" not in caplog.text
+
+
+def test_pickle_corrupted_or_unknown_version_file_is_ignored(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "data.v2.pickle"
+
+    # Unsupported future format version.
+    path.write_bytes(pickle.dumps(("persistent_cache.pickle", 99, {})))
+    assert PickleCacheBackend(str(path)).data == {}
+    assert "Ignoring unsupported pickle cache format version" in caplog.text
+
+    # Unexpected top-level type (not dict or v2 envelope).
+    path.write_bytes(pickle.dumps([1, 2, 3]))
+    assert PickleCacheBackend(str(path)).data == {}
+
+    # Truncated pickle.
+    path.write_bytes(b"\x80\x04\x95")
+    assert PickleCacheBackend(str(path)).data == {}
+
+
+def test_pickle_non_bytes_entry_and_unpicklable_manual_data(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = str(tmp_path / "data.v2.pickle")
+    backend = PickleCacheBackend(path)
+    counter = Counter()
+    cached = persistent_cache(backend=backend, hours=1)(counter.run)
+    assert cached() == 1
+
+    # Non-bytes payload in memory is treated as a decode error / cache miss.
+    func_id, args_key = backend.hash_key(func=counter.run, args=(), kwargs={})
+    ts, _ = backend.data[func_id][args_key]
+    backend.data[func_id][args_key] = (ts, "not-bytes")
+    assert cached() == 2
+    assert "Failed to decode cache data" in caplog.text
+
+    # Manually injected unpicklable entry in data does not prevent saving other entries.
+    backend.data.setdefault("manual.bad", {})["k"] = (ts, threading.Lock())
+    backend.__save__()
+    atexit.unregister(backend.__save__)
+    assert "Not saving a result of manual.bad" in caplog.text
+    assert list(PickleCacheBackend(path).data) == [func_id]
+
+
+def test_pickle_failed_load_preserves_files_on_save(tmp_path: Path) -> None:
+    # 1. Unreadable legacy v1 file: read-only inspect + save must NOT create data.v2.pickle.
+    legacy_path = tmp_path / "data.pickle"
+    v2_path = tmp_path / "data.v2.pickle"
+    unreadable_v1 = (
+        b"\x80\x04\x95\x23\x00\x00\x00\x00\x00\x00\x00"
+        b"\x8c\x13nonexistent_mod_xyz\x94\x8c\x04Mine\x94\x93\x94)\x81\x94."
+    )
+    legacy_path.write_bytes(unreadable_v1)
+
+    legacy_backend = PickleCacheBackend(str(v2_path), legacy_filename=str(legacy_path))
+    assert len(legacy_backend.data) == 0
+    legacy_backend.__save__()
+    atexit.unregister(legacy_backend.__save__)
+    assert not v2_path.exists()
+    assert legacy_path.read_bytes() == unreadable_v1
+
+    # 2. Unreadable custom path: read-only inspect + save must NOT overwrite original bytes.
+    custom_path = tmp_path / "custom.pickle"
+    custom_path.write_bytes(unreadable_v1)
+    custom_backend = PickleCacheBackend(str(custom_path))
+    assert len(custom_backend.data) == 0
+    custom_backend.__save__()
+    atexit.unregister(custom_backend.__save__)
+    assert custom_path.read_bytes() == unreadable_v1
+
+    # 3. Unknown future format version (v99): read-only inspect + save must NOT overwrite.
+    future_path = tmp_path / "future.pickle"
+    future_bytes = pickle.dumps(("persistent_cache.pickle", 99, {"f": {}}))
+    future_path.write_bytes(future_bytes)
+    future_backend = PickleCacheBackend(str(future_path))
+    assert len(future_backend.data) == 0
+    future_backend.__save__()
+    atexit.unregister(future_backend.__save__)
+    assert future_path.read_bytes() == future_bytes
+
+    # 4. Explicit write clears the preservation guard and saves normally.
+    assert persistent_cache(backend=future_backend, hours=1)(sample)("fresh") == ["fresh"]
+    future_backend.__save__()
+    assert list(PickleCacheBackend(str(future_path)).data) == [get_function_identifier(sample)]
+
+
+def test_pickle_manual_custom_class_in_data_does_not_break_other_script(
+    home_env: dict[str, str], tmp_path: Path
+) -> None:
+    cache_path = tmp_path / "shared.v2.pickle"
+    one = tmp_path / "one_manual.py"
+    one.write_text(
+        f"""
+import time
+from persistent_cache.backend.pickle import PickleCacheBackend
+from persistent_cache.decorators import persistent_cache
+
+class ScriptOnly:
+    pass
+
+backend = PickleCacheBackend({str(cache_path)!r})
+
+@persistent_cache(backend=backend, days=1)
+def keep() -> str:
+    return "kept"
+
+assert keep() == "kept"
+backend.data.setdefault("manual.custom", {{}})["k"] = (time.time(), ScriptOnly())
+backend.__save__()
+""",
+        encoding="utf-8",
+    )
+    two = tmp_path / "two_manual.py"
+    two.write_text(
+        f"""
+from persistent_cache.backend.pickle import PickleCacheBackend
+
+backend = PickleCacheBackend({str(cache_path)!r})
+print(len(backend.data))
+""",
+        encoding="utf-8",
+    )
+
+    for script, expected in ((one, ""), (two, "2")):
+        proc = subprocess.run(  # noqa: S603
+            [sys.executable, str(script)],
+            check=False,
+            capture_output=True,
+            encoding="utf-8",
+            env=home_env,
+        )
+        assert proc.returncode == 0, proc.stderr
+        assert proc.stdout.strip() == expected
+
+
+@pytest.mark.asyncio
+async def test_pickle_malformed_v2_and_v1_entries_are_skipped_individually(
+    tmp_path: Path,
+) -> None:
+    now = dt.datetime.now().timestamp()  # noqa: DTZ005
+    counter = Counter()
+    helper = PickleCacheBackend(str(tmp_path / "unused"))
+    sync_id, sync_key = helper.hash_key(func=counter.run, args=(), kwargs={})
+    async_id, async_key = helper.hash_key(func=counter.run_async, args=(), kwargs={})
+    good_id, good_key = helper.hash_key(func=sample, args=("ok",), kwargs={})
+
+    # Malformed v2 entries (bad bucket, 1-tuple, NaN timestamp, non-bytes payload) alongside valid.
+    v2_path = tmp_path / "malformed.v2.pickle"
+    v2_entries: dict[object, object] = {
+        good_id: {good_key: (now, pickle.dumps(["ok"]))},
+        "bad.bucket": "not-a-dict",
+        sync_id: {sync_key: (now,)},
+        async_id: {async_key: (float("nan"), pickle.dumps(99))},
+        "bad.payload": {"k": (now, "not-bytes")},
+    }
+    v2_path.write_bytes(pickle.dumps(("persistent_cache.pickle", 2, v2_entries)))
+
+    v2_backend = PickleCacheBackend(str(v2_path))
+    assert persistent_cache(backend=v2_backend, hours=1)(sample)("ok") == ["ok"]
+    assert persistent_cache(backend=v2_backend, hours=1)(counter.run)() == 1
+    assert await persistent_cache(backend=v2_backend, hours=1)(counter.run_async)() == 2
+    atexit.unregister(v2_backend.__save__)
+
+    # Legacy v1 file with huge int timestamp (10**400) and NaN alongside a valid sibling.
+    v1_path = tmp_path / "malformed.v1.pickle"
+    v1_entries: dict[object, object] = {
+        good_id: {
+            good_key: (now, ["ok"]),
+            "huge_ts": (10**400, "skipped"),
+            "nan_ts": (float("nan"), "skipped"),
+        },
+        "bad.bucket": 123,
+    }
+    v1_path.write_bytes(pickle.dumps(v1_entries))
+
+    v1_backend = PickleCacheBackend(str(v1_path))
+    assert list(v1_backend.data) == [good_id]
+    assert list(v1_backend.data[good_id]) == [good_key]
+    assert persistent_cache(backend=v1_backend, hours=1)(sample)("ok") == ["ok"]
+    atexit.unregister(v1_backend.__save__)
+
+
+def test_pickle_save_before_lazy_load_preserves_unreadable_and_future_files(
+    tmp_path: Path,
+) -> None:
+    unreadable = (
+        b"\x80\x04\x95\x23\x00\x00\x00\x00\x00\x00\x00"
+        b"\x8c\x13nonexistent_mod_xyz\x94\x8c\x04Mine\x94\x93\x94)\x81\x94."
+    )
+
+    # (a) Unreadable custom file: __save__() before .data must NOT overwrite.
+    custom_path = tmp_path / "custom.pickle"
+    custom_path.write_bytes(unreadable)
+    custom_backend = PickleCacheBackend(str(custom_path))
+    custom_backend.__save__()
+    atexit.unregister(custom_backend.__save__)
+    assert custom_path.read_bytes() == unreadable
+
+    # (b) Unknown v3 future file: __save__() before .data must NOT overwrite.
+    future_path = tmp_path / "future.pickle"
+    future_bytes = pickle.dumps(("persistent_cache.pickle", 3, {"f": {}}))
+    future_path.write_bytes(future_bytes)
+    future_backend = PickleCacheBackend(str(future_path))
+    future_backend.__save__()
+    atexit.unregister(future_backend.__save__)
+    assert future_path.read_bytes() == future_bytes
+
+    # (c) Legacy v1 file with missing class: __save__() before .data must NOT create empty v2.
+    legacy_path = tmp_path / "data.pickle"
+    v2_path = tmp_path / "data.v2.pickle"
+    legacy_path.write_bytes(unreadable)
+    legacy_backend = PickleCacheBackend(str(v2_path), legacy_filename=str(legacy_path))
+    legacy_backend.__save__()
+    atexit.unregister(legacy_backend.__save__)
+    assert not v2_path.exists()
+    assert legacy_path.read_bytes() == unreadable
+
+
+def test_pickle_v1_all_entries_failed_migration_preserves_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    legacy_path = tmp_path / "data.pickle"
+    v2_path = tmp_path / "data.v2.pickle"
+    now = dt.datetime.now().timestamp()  # noqa: DTZ005
+    legacy_bytes = pickle.dumps({"some.func": {"k": (now, "unmigratable")}})
+    legacy_path.write_bytes(legacy_bytes)
+
+    def fail_dumps(_obj: object) -> bytes:
+        msg = "cannot re-encode"
+        raise pickle.PicklingError(msg)
+
+    monkeypatch.setattr(pickle, "dumps", fail_dumps)
+    backend = PickleCacheBackend(str(v2_path), legacy_filename=str(legacy_path))
+    assert len(backend.data) == 0
+    backend.__save__()
+    atexit.unregister(backend.__save__)
+    assert not v2_path.exists()
+    assert legacy_path.read_bytes() == legacy_bytes
+
+
+@pytest.mark.asyncio
+async def test_pickle_overflow_timestamps_are_rejected_on_load_and_migration(
+    tmp_path: Path,
+) -> None:
+    counter = Counter()
+    helper = PickleCacheBackend(str(tmp_path / "unused"))
+    sync_id, sync_key = helper.hash_key(func=counter.run, args=(), kwargs={})
+    async_id, async_key = helper.hash_key(func=counter.run_async, args=(), kwargs={})
+
+    # v2 file with 1e100 timestamps that pass math.isfinite but overflow datetime.fromtimestamp.
+    v2_path = tmp_path / "overflow.v2.pickle"
+    v2_entries: dict[object, object] = {
+        sync_id: {sync_key: (1e100, pickle.dumps(99))},
+        async_id: {async_key: (1e100, pickle.dumps(100))},
+    }
+    v2_path.write_bytes(pickle.dumps(("persistent_cache.pickle", 2, v2_entries)))
+
+    v2_backend = PickleCacheBackend(str(v2_path))
+    assert v2_backend.data == {}
+    assert persistent_cache(backend=v2_backend, hours=1)(counter.run)() == 1
+    assert await persistent_cache(backend=v2_backend, hours=1)(counter.run_async)() == 2
+    atexit.unregister(v2_backend.__save__)
+
+    # Legacy v1 file with 1e100 timestamp alongside a valid sibling.
+    v1_path = tmp_path / "overflow.v1.pickle"
+    now = dt.datetime.now().timestamp()  # noqa: DTZ005
+    good_id, good_key = helper.hash_key(func=sample, args=("ok",), kwargs={})
+    v1_path.write_bytes(
+        pickle.dumps(
+            {
+                sync_id: {sync_key: (1e100, 99)},
+                good_id: {good_key: (now, ["ok"])},
+            }
+        )
+    )
+
+    v1_backend = PickleCacheBackend(str(v1_path))
+    assert list(v1_backend.data) == [good_id]
+    assert persistent_cache(backend=v1_backend, hours=1)(sample)("ok") == ["ok"]
+    assert persistent_cache(backend=v1_backend, hours=1)(counter.run)() == 3
+    atexit.unregister(v1_backend.__save__)
 
 
 def test_cache_clear_only_clears_its_function(backend: Backend) -> None:

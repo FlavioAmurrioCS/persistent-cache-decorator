@@ -1,0 +1,8 @@
+---
+kind: Fixed
+body: >-
+  The pickle backend now pickles each cached result on its own and uses
+  `data.v2.pickle` by default, migrating from `data.pickle` when needed. An
+  entry that another script cannot unpickle stays preserved in the file and
+  only counts as a cache miss for that key.
+time: 2026-12-28T06:00:00Z
