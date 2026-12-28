@@ -51,7 +51,7 @@ jobs:
           install_args: changie uv python@3.11
           cache: false
       - id: changie
-        uses: FlavioAmurrioCS/actions/changie@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        uses: FlavioAmurrioCS/actions/changie@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
         with:
           version: ${{ inputs.version || 'auto' }}
       # The package version lives in pyproject.toml and uv.lock, without the leading v.
@@ -69,7 +69,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
       - if: ${{ steps.changie.outputs.changed == 'true' }}
-        uses: FlavioAmurrioCS/actions/sticky-pr@f96f3b3ce93c52ba4188d44a6c509c0de0f65e68 # v1.8.0
+        uses: FlavioAmurrioCS/actions/sticky-pr@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
         with:
           token: ${{ steps.app.outputs.token || github.token }}
           branch: chore/release
