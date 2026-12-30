@@ -36,13 +36,13 @@ jobs:
           install_args: changie
           cache: false
       - id: latest
-        uses: FlavioAmurrioCS/actions/changie@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+        uses: FlavioAmurrioCS/actions/changie@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           command: latest
       # Does nothing when the version is already tagged.
       - id: release
         if: ${{ steps.latest.outputs.version != '' }}
-        uses: FlavioAmurrioCS/actions/release@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+        uses: FlavioAmurrioCS/actions/release@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           version: ${{ steps.latest.outputs.version }}
           notes-file: ${{ steps.latest.outputs.notes-file }}
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: FlavioAmurrioCS/actions/release-comments@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+      - uses: FlavioAmurrioCS/actions/release-comments@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           version: ${{ needs.release.outputs.version }}
 
@@ -82,7 +82,7 @@ jobs:
           cache: false
       - run: uv build
       # Installs each distribution in a clean environment and checks its version.
-      - uses: FlavioAmurrioCS/actions/python-dist-check@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+      - uses: FlavioAmurrioCS/actions/python-dist-check@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           version: ${{ needs.release.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

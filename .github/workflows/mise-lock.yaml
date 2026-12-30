@@ -96,7 +96,7 @@ jobs:
           path: ${{ runner.temp }}/locked/.config/mise
       # Only the lock files: the config is the PR's own. It does nothing when the branch has
       # moved on since lock ran, and the run for the new commit locks again.
-      - uses: FlavioAmurrioCS/actions/push-to-pr@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+      - uses: FlavioAmurrioCS/actions/push-to-pr@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           from: ${{ runner.temp }}/locked
           paths: |

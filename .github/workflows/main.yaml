@@ -28,7 +28,7 @@ jobs:
     permissions:
       pull-requests: write # sticky-comment edits one PR comment in place
     steps:
-      - uses: FlavioAmurrioCS/actions/sticky-comment@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+      - uses: FlavioAmurrioCS/actions/sticky-comment@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           state: pending
   lint:
@@ -44,7 +44,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: vale sync
       - run: uv sync --frozen
-      - uses: FlavioAmurrioCS/actions/pre-commit@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+      - uses: FlavioAmurrioCS/actions/pre-commit@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -108,7 +108,7 @@ jobs:
           install_args: uv python
       - run: uv build
       # Installs each distribution in a clean environment and checks its version.
-      - uses: FlavioAmurrioCS/actions/python-dist-check@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+      - uses: FlavioAmurrioCS/actions/python-dist-check@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
   report:
     # Waits for every other job, so their results go into one comment, and
     # still reports when they fail. Its last step is the check main requires.
@@ -134,7 +134,7 @@ jobs:
           pattern: junit-*
           path: ${{ runner.temp }}/junit
       - if: ${{ !cancelled() }}
-        uses: FlavioAmurrioCS/actions/junit-report@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+        uses: FlavioAmurrioCS/actions/junit-report@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           files: ${{ runner.temp }}/junit/*/junit.xml
           label: "{dir}"
@@ -145,14 +145,14 @@ jobs:
           pattern: coverage-*
           path: ${{ runner.temp }}/coverage
       - if: ${{ !cancelled() }}
-        uses: FlavioAmurrioCS/actions/coverage-report@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+        uses: FlavioAmurrioCS/actions/coverage-report@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           files: ${{ runner.temp }}/coverage/*/coverage.xml
           title: Coverage
           annotate: true
           min-diff-coverage: 80
       - if: ${{ !cancelled() }}
-        uses: FlavioAmurrioCS/actions/sticky-comment@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+        uses: FlavioAmurrioCS/actions/sticky-comment@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
       - name: Every job passed
         if: ${{ !cancelled() }}
         env:
@@ -171,6 +171,6 @@ jobs:
     permissions:
       pull-requests: write # sticky-comment edits one PR comment in place
     steps:
-      - uses: FlavioAmurrioCS/actions/sticky-comment@8b0c53c088ab4469497a5975506a29bc00125776 # v1.9.0
+      - uses: FlavioAmurrioCS/actions/sticky-comment@fe6aa45abd1639f7f4dc9a8db7d3ea9f2e137b07 # v1.10.0
         with:
           state: cancelled
