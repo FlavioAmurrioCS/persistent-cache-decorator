@@ -45,7 +45,7 @@ jobs:
       # Only uv and the project's Python: the other tools may be missing from the stale
       # lockfile. uv locks pypi: tools with that Python, and UV_PYTHON_PREFERENCE=only-system
       # keeps uv from downloading one.
-      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
           install_args: uv python@3.11
           cache: false
