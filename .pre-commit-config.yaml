@@ -7,7 +7,7 @@ default_install_hook_types: [pre-commit, commit-msg]
 exclude: ^(CHANGELOG\.md|\.changes/.*\.md|\.config/mise/(mise\.lock|locks/.*))$
 repos:
   - repo: https://github.com/FlavioAmurrioCS/system-hooks
-    rev: v2026.12.25 # Run `pre-commit autoupdate` to get the latest
+    rev: v2026.12.29 # Run `pre-commit autoupdate` to get the latest
     hooks:
       # - id: mado
       - id: ruff-check
