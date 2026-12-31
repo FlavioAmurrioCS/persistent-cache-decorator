@@ -1,5 +1,6 @@
 # persistent-cache-decorator
 
+[![Tests](https://github.com/FlavioAmurrioCS/persistent-cache-decorator/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/FlavioAmurrioCS/persistent-cache-decorator/actions/workflows/main.yaml?query=branch%3Amain)
 [![PyPI - Version](https://img.shields.io/pypi/v/persistent-cache-decorator.svg)](https://pypi.org/project/persistent-cache-decorator)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/persistent-cache-decorator.svg)](https://pypi.org/project/persistent-cache-decorator)
 
