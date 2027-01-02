@@ -19,7 +19,7 @@ rumdl = "v0.4.4"
 shellcheck = "0.12.0"
 tombi = "1.12.8"
 uv = "0.14.0"
-vale = "3.33.1"
+vale = "3.33.2"
 zizmor = "1.33.1"
 
 [deps.uv]
